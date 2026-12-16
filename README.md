@@ -16,7 +16,7 @@
 
 洞犀 Rhinoloot 的 AI 技能集合。洞犀持续收录 **Claude / OpenAI / Gemini / Grok 等头部模型免费额度**，以及**高奖金、包机票、包酒店的 AI 赛事与黑客松**。
 
-## rhino-publish
+## rhinoloot-publish
 
 一键发布到洞犀：把小红书/知乎/公众号/任意链接或文字，提炼成结构化内容，通过管理员接口自动发布到官网。
 
