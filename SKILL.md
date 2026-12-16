@@ -1,202 +1,175 @@
 ---
 name: "rhinoloot-publish"
-description: "Distill raw material (text/URL/file) into a structured post and auto-publish it to 洞犀 Rhinoloot (https://rhinoloot.pages.dev) via admin API. Invoke when user asks to 发布/发帖/发到洞犀/发条资讯/发个活动/投稿/提炼发布, or wants content published to rhinoloot.pages.dev."
+description: "洞犀 Rhinoloot 网站投稿指南：让用户 AI 知道给 https://rhinoloot.pages.dev 投稿时的入口、分类选择、各字段怎么填、缺失信息怎么处理、封面与海报图片怎么交。Invoke when user asks to 投稿/提交线索/发到洞犀/发布到 rhinoloot."
 ---
 
-# 洞犀一键发布（rhinoloot-publish）
+# 洞犀 Rhinoloot 投稿指南（rhinoloot-publish）
 
 官网：[https://rhinoloot.pages.dev/](https://rhinoloot.pages.dev/)
-把任意素材（一段文字 / 文章链接 / 本地文件）提炼成结构化内容，通过管理员 API 自动发布到洞犀，并验证发布结果。
+投稿入口：[https://rhinoloot.pages.dev/submit](https://rhinoloot.pages.dev/submit)
 
-> 洞犀现在的投稿体系分两条路：
-> 1. **网站表单投稿** `https://rhinoloot.pages.dev/submit`（需先登录；未登录会跳转 `/login?next=/submit`；任何登录用户可填；普通用户提交 → 进入 `pending_review` 审核；管理员提交 → 直接 `approved` 发布）。
-> 2. **管理员 API 发布** `POST /api/admin/add`（本技能使用；需管理员 Bearer token，发布即上线，自动打 `官方` 标签）。
->
-> 两条路使用同一套分类 / 标签 / `extra_data` 规则。下面《字段规范》即当前生效的提交申请格式。
+## 先看清楚投稿方式
 
-## 工作流（5 步）
+- 普通用户投稿只有一个入口：**登录洞犀账号后，在网站 `/submit` 页面填写投稿表单并提交**。
+- `/submit` 必须先登录；未登录访问会跳转 `/login?next=/submit`。没有账号就先在登录页注册（注册送 100 积分），登录后自动回到投稿页。
+- 站点没有对普通用户开放匿名投稿 API，也不要尝试调用管理员接口。AI 能做的是：把用户给的链接/文字整理成下面的字段格式；如果接管的是用户已登录的浏览器，就按这些字段在 `/submit` 表单里填写并提交。
+- 普通用户提交后页面提示「投稿成功，等待官方审核，结果将通过站内通知告知」；管理员审核通过后发布，投稿者 +50 积分并在站内通知。可在个人中心 `/account` 的「我的投稿」查看记录。
+- 页脚的「编辑合作」邮件按钮只用于商务合作，不是普通投稿入口。
 
-### 第 1 步：获取素材
-- 用户直接贴文字 → 原文使用
-- 给 URL → 先抓取正文再提炼
-- 给本地文件路径 → 读取
-- 素材缺关键事实（如活动没写截止日期）→ 标注"素材未提供"，**禁止编造**
+## 投稿流程（3 步）
 
-### 第 2 步：提炼为发布 JSON 并确认
-按《字段规范》生成完整 JSON，向用户展示确认卡：标题 / 分类 / 标签 / 简介 / 正文预览（前 200 字）。
-用户本次或历史消息中明确说过"直接发 / 不用确认" → 跳过确认直接进入第 3 步。
+1. **选主分类**：`api` API 福利 / `events` 赛事 / `products` 产品推荐 / `news` 科技资讯。
+2. **选子类**：见下方分类映射。
+3. **填表单 → 点「提交投稿」**。图片上传和提交都要求已登录。
 
-### 第 3 步：鉴权
-1. 读取同目录 `auth.local.md`（格式见文末）取 email / password。文件缺失或为空 → 向用户询问一次管理员账号，写入该文件再继续（该文件名匹配 `.gitignore` 的 `*.local.md` 规则，不会被提交）。询问时如果同目录存在 `auth.example.md`，提示用户可自行复制填写。
-2. API 登录：
-   ```powershell
-   [IO.File]::WriteAllText("$env:TEMP\rh_login.json", '{"email":"<email>","password":"<password>"}')
-   curl.exe -s -X POST https://rhinoloot.pages.dev/api/auth/login -H "Content-Type: application/json" --data-binary "@$env:TEMP\rh_login.json"
-   ```
-   成功 → 记下 `.token`（JWT，约 30 天有效），并确认响应 `user.is_admin` 为 1，否则无发布权限。登录后无需缓存 token，每次发布前重新登录即可（一次请求的开销，换来永不过期）。
-3. 登录失败（改密等）→ Plan B 浏览器辅助鉴权：打开 https://rhinoloot.pages.dev/admin 让用户手动登录，完成后在页面执行 `localStorage.getItem('apifree_token')` 取 token，继续第 4 步。
+## 分类映射
 
-### 多管理员说明
-- 本技能随仓库分发，但**凭据不入库**：每位管理员在本机首次使用时，AI 会询问一次账号并写入本机 `auth.local.md`（或手动复制 `auth.example.md` 改名填写），之后免问。
-- 一台机器一份凭据；多人共用一台机器时不要共用凭据文件，各自走 Plan B 浏览器辅助鉴权（登录的是谁，就以谁的身份发布）。
-- 发布归属：后端会记录 `submitted_by`（发布者 id）与审计日志，谁登录就以谁的账号发布、谁担责。
-- 权限差异：admin_level 1 普通管理员可发布/删除；admin_level 2 超级管理员额外可管理管理员列表。发布技能对两者等价。
-
-### 第 4 步：发布
-**PowerShell 下 JSON 一律先写入临时文件再 `--data-binary`，禁止用 -d 内联（转义必坏）。推荐 hashtable + ConvertTo-Json：**
-```powershell
-$body = @{
-  platform        = "OpenAI"
-  title           = "标题"
-  main_cat        = "api"
-  sub_cat         = "short"
-  description     = "简介"
-  content_md      = "Markdown 正文"
-  source_url      = "https://官方来源链接"
-  initial_source_url = "https://线索链接（可选）"
-  benefit_type    = "token"
-  benefit_amount  = "100万 Token"
-  end_date        = "2026-12-31"
-  cover_image     = "/media/img/...（可选）"
-  is_llm_api      = $true
-  ai_summary      = ""
-  tags            = @("送 Token", "免费额度")
-  extra_data      = @{ token_amount = "100万 Token"; model = "Claude Sonnet 4.5"; concurrency = "5"; rpm = "60" }
-} | ConvertTo-Json -Depth 6
-[IO.File]::WriteAllText("$env:TEMP\rh_pub.json", $body)
-$tok = "<token>"
-curl.exe -s -X POST https://rhinoloot.pages.dev/api/admin/add -H "Authorization: Bearer $tok" -H "Content-Type: application/json" --data-binary "@$env:TEMP\rh_pub.json"
-```
-成功响应：`{"success":true,"id":N,"message":"已发布"}`
-
-### 第 5 步：验证与汇报
-- `curl.exe -s https://rhinoloot.pages.dev/api/content/<id>` 应返回 `success:true`
-- 汇报用户：标题 + 链接 https://rhinoloot.pages.dev/content/<id> + 分类 + 标签
-- 发错可撤：`POST /api/admin/delete`，body `{"activity_id":N}`（同一 Bearer token）
-
-## 提交申请格式（POST /api/admin/add body，与站内投稿表单共用）
-
-### 完整字段表：每个字段怎么填
-
-| 字段 | 类型 | 必填 | 怎么填 / 规则 |
+| 主分类 | 页面名称 | 子类（`sub_cat` / 页面名称） | 适合投什么 |
 |---|---|---|---|
-| platform | string | ✅ 接口强校验 | 来源平台或厂商名，如 `OpenAI`、`Anthropic`、`GitHub`、`阿里云`、`Kaggle` |
-| title | string | ✅ 接口强校验 | 一句话说清这条内容，信息量足、不标题党，建议 ≤50 字 |
-| main_cat | string | ✅ 接口强校验 | 主分类，只能是 `api` / `events` / `products` / `news`，见下方分类映射 |
-| sub_cat | string | ✅ 接口强校验 | 子分类，必须与 main_cat 匹配，见下方分类映射；拼错后端直接 400 |
-| source_url | string | ✅ 内容规范（网站投稿接口强制） | 官方来源链接（官网/官方公告页），`http(s)://` 开头；`/api/admin/add` 服务端不拦，但**必须填写官方链接** |
-| initial_source_url | string | | 信息初始来源（小红书/知乎/公众号/36氪等线索链接），方便追溯；没有就省略 |
-| description | string | ✅ 内容规范（站内表单必填） | 100~160 字中文简介，写清「是什么 + 给什么福利 + 谁可参加/何时截止」；列表卡片只展示第一段，也是 ai_summary 的兜底。`/api/admin/add` 服务端不单独校验此字段，但不能空着发布 |
-| benefit_amount | string | | 福利/亮点的一句话量化值，如 `"100万 Token"`、`"$5 额度"`、`"冠军 ¥10万"`、`"包机票+酒店"` |
-| benefit_type | string | | 福利类型：`api` 且 `short` → `token`；`api` 且 `long` → `credit`；其余板块（events/products/news）→ `free_tier`（投稿表单与后台表单按此自动映射） |
-| end_date | string | | 截止日期 `YYYY-MM-DD`（自动截取前 10 位）；长期有效或未说明则省略，**禁止编造** |
-| content_md | string | 建议填写 | Markdown 正文，≤50000 字（超长会被截断）。支持标题/粗斜体/列表/引用/行内代码/代码块/表格/删除线/链接/图片；站内链接写 `/content/<id>`，本站图片 `/media/...` 可直接渲染 |
-| cover_image | string | | 封面图地址。先调用 `/api/upload` 上传得到 `/media/img/...`，或直接填可公开访问的图片 URL；影响列表卡片与社交分享预览 |
-| is_llm_api | boolean | | `api` 板块且为 LLM API 时传 `true`，其余省略或 `false` |
-| ai_summary | string | | 面向 AI 爬虫/GEO 的摘要；不填则自动取 `description` 前 160 字。推荐格式见下方 |
-| tags | string[] | | 官方标签，**只能从全站白名单选**（下表按板块列出建议搭配），后端会静默丢弃白名单外的标签；去重后最多保留 8 个，建议选 1~4 个最贴切的。服务端会自动在最前面加上 `官方` |
-| extra_data | object | 按分类 | 结构化扩展字段，只接受白名单键（见下方 `extra_data` 规则），未知键会被静默丢弃 |
-| quota_amount | string/number | | 仅参与「大额算力补贴」校验识别，**不会单独入库** |
+| `api` | API 福利 | `long` 长期福利 / `short` 限时福利 | 免费 API 额度、送 Token、限时福利、代金券 |
+| `events` | 赛事 | `hackathon` 黑客松 / `contest` 创赛 / `algorithm` 算法赛事 / `aigc` AIGC 赛事 / `other` 其他赛事 | 有赛程、奖金、报名的高校赛/黑客松/算法赛/AIGC 赛 |
+| `products` | 产品推荐 | `featured` 精品推荐 / `hot` 热门工具 | 值得收录的工具、App、开源项目、云服务 |
+| `news` | 科技资讯 | `release` 产品与模型发布 / `industry` 行业动态 | 模型发布、产品更新、融资与行业动态 |
 
-> 管理员接口发布后服务端固定写入：`source='official'`、`status='approved'`、`confidence=1.0`、`submitted_by=当前管理员`、`tags` 前自动加 `官方,`、`is_time_limited = (sub_cat === 'short')`、`collected_at=当前时间`，并写入管理员审计日志。
-> `/api/admin/add` 服务端实际强校验只有：`platform`、`title` 必填；`main_cat`/`sub_cat` 命中下方映射；`tags` 白名单过滤；`events` 的 `大额算力补贴` 金额校验；`content_md` 截断 50000 字；`extra_data` 白名单清洗。**其余字段（如 description、source_url、content_md 内容质量、api/short 四项参数）不会在 `/api/admin/add` 报错，但本技能要求按规范填全再发布。**
-> `api/short` 四项 `extra_data.model`、`extra_data.token_amount`、`extra_data.concurrency`、`extra_data.rpm`：网站投稿接口 `/api/activities/submit` 和管理后台/投稿表单会强制拦截（缺任意一项 400 或表单报错）；**`/api/admin/add` 服务端不校验这四项，调用它发布时必须自己填全**。
-> `api/long` 的 `extra_data.benefit_note`：后台/投稿表单要求填写；两个服务端接口均不做强制校验，请自觉填全。
-> 普通用户通过网站 `/submit` 投稿时：服务端强制 `source_url` 为 http(s) 链接；非管理员提交状态为 `pending_review`、`source='ugc'`、`confidence=0.5`；管理员通过该接口提交同样直接发布。
-
-### 分类映射（当前生效）
-
-| main_cat | 板块 | 允许的 sub_cat |
-|---|---|---|
-| api | API 福利 | `long` 长期福利 / `short` 限时福利 |
-| events | 赛事 | `hackathon` 黑客松 / `contest` 创赛 / `algorithm` 算法赛事 / `aigc` AIGC 赛事 / `other` 其他赛事 |
-| products | 产品推荐 | `featured` 精品推荐 / `hot` 热门工具 |
-| news | 科技资讯 | `release` 产品与模型发布 / `industry` 行业动态 |
-
-判定原则：送额度/免费 API/限时 Token → `api`；有赛程/奖金/报名的比赛或黑客松 → `events`；产品或工具收录 → `products`；模型发布/行业新闻/融资 → `news`。两可时在确认卡给用户二选一。注意：当前分类体系没有 `cases`，教程/实战内容不要投递。
-
-### 标签白名单（按板块建议搭配，全站共享一套白名单）
-
-`events`：
-`有奖金`、`免费参赛`、`学生可参赛`、`团队参赛`、`线上举办`、`线下举办`、`国际赛事`、`国内赛事`、`提供算力`、`新手友好`、`就业机会`、`包机票`、`包酒店`、`大额算力补贴`、`大厂赞助`、`报名送额度`、`送 Token`、`免费额度`
-
-`products`：
-`免费`、`开源`、`图像生成`、`视频生成`、`语音合成`、`多模态`、`Agent`、`RAG`、`微调`、`代码助手`、`浏览器插件`、`桌面应用`、`移动端`、`国产`、`云服务`、`建站托管`、`数据库`、`开发者工具`
-
-`api`：
-`送 Token`、`免费额度`、`无需绑卡`、`新用户专享`、`学生认证`、`企业专享`、`开源模型`、`国产模型`、`国际模型`
-
-> 福利优势标签校验：`events` 使用 `大额算力补贴` 标签时，正文/额度/描述/`extra_data` 中必须写明算力补贴金额且折合不低于 **$20（约 ¥144）**（汇率按 $1≈¥7.2 折算；支持写「算力/GPU/显卡 + 金额 + 美元/美金/RMB/¥」的表述），否则 400「『大额算力补贴』需在描述/额度中写明算力补贴金额，且不低于 20 美元（约 ¥144）」。
-
-### ai_summary 推荐格式（供 AI 爬虫 GEO 摘要）
-
-`标题：<title>；分类：<板块>/<子类中文名>；平台：<platform>；来源：<source_url>；标签：官方、<tags>；要点：<2~3 个核心事实>`
-
-### extra_data 规则
-
-白名单键（其余键会被丢弃）：
-
-**events / api 通用（参与与使用）**
-- `eligibility`：string，官方参与条件，按官方原文填（如仅限在校学生 / 仅限初创企业 / 需中国大陆手机号）
-- `eligible_regions`：string[] 或逗号/空格分隔字符串，只有官方明确列出时才填；取值为 ISO 两位国家码（`CN`、`US`…）或 `GLOBAL`，最多 30 个
-- `claim_steps`：string[]（每行一步，最多 10 步，每步 ≤500 字），写领取/报名步骤；数组或按行分隔字符串都接受
-- `usage_note`：string，≤1800 字，写「怎么用」（入口、适用工具、注意事项）
-- `sponsor`：string，≤120 字，仅管理员接口可用（赞助商/合作方）
-
-**events 专属**
-- `reg_start`、`reg_end`、`event_start`、`event_end`：时间，建议 `YYYY-MM-DD` 或带时间的 ISO 字符串，按官方原文
-- `organizer`：主要主办方
-- `prize_pool`：奖金规模（如 `$100,000`、`¥10万`）
-- `prize_detail`：奖项细则（冠亚季军/赛道奖等）
-- `custom_periods`：多阶段时间线数组 `[{ "name": "初赛", "start": "2026-01-01", "end": "2026-02-01" }]`，最多 10 项，name ≤50 字、start/end ≤30 字
-- `custom_tags`：自定义标签 string[]，最多 5 个、每个 ≤20 字；**不参与站内检索**，仅作展示补充
-
-**api 专属**
-- `api/short` **必填**：`token_amount`（赠送 Token 数量）、`model`（模型名称）、`concurrency`（并发数）、`rpm`（每分钟请求限制）；可选 `duration_note`（有效期/时长说明）
-- `api/long` **必填**：`benefit_note`（福利说明）
-
-素材没给的字段直接省略，**禁止编造**。
+判定原则：送额度/免费 API → `api`；有比赛/奖金/报名 → `events`；工具/产品 → `products`；新闻/发布/融资 → `news`。当前分类体系没有 `cases`，教程、经验、案例不要投递。两可时先向用户确认选哪个。
 
 ---
 
-## 图片上传（可选）
+## 投稿表单怎么填
 
-本地图片先上传换 URL，再用于 `cover_image` 或插入 `content_md`：
-```powershell
-curl.exe -s -X POST https://rhinoloot.pages.dev/api/upload -H "Authorization: Bearer $tok" -H "Content-Type: image/png" --data-binary "@C:\path\img.png"
-# → {"success":true,"url":"/media/img/<uid>/<key>.png"}
-```
-限制：≤1MB（超限 400「图片必须压缩到 1MB 以内」），支持 `image/png`、`image/jpeg`、`image/webp`、`image/gif`（其余按 jpg 处理扩展名）。在线图片可直接贴原 URL。
+> 下面是 `/submit` 表单里实际出现的字段。带 * 的是前端强制必填；没出现的字段留空，不要自己推测填写。
 
-## 常用接口一览
+### 所有分类通用（基础信息 + 封面）
 
-| 接口 | 方法 | 说明 |
+| 表单字段 | 必填 | 怎么填 |
 |---|---|---|
-| `/api/auth/login` | POST | body `{email, password}` → 返回 `token` 与 `user.is_admin` |
-| `/api/admin/add` | POST | 管理员发布，Bearer token；body 见上表 |
-| `/api/activities/submit` | POST | 网站 `/submit` 表单使用的用户投稿接口；管理员调用同样直接发布 |
-| `/api/upload` | POST | 上传图片（原始二进制 body + `Content-Type: image/*`），≤1MB |
-| `/api/content/<id>` | GET | 查看已发布内容，验证发布结果 |
-| `/api/admin/delete` | POST | body `{activity_id}`，彻底删除内容并记日志 |
+| 平台 / 名称 | ✅ 必填 | 来源平台或主办方名，如 `OpenAI`、`Anthropic`、`Kaggle`、`阿里云`、`MLH` |
+| 官方来源链接 | ✅ 必填 | 官方网站/官方公告/官方报名页的真实链接，`http(s)://` 开头。必须能访问、能支撑本次投稿的关键信息 |
+| 信息初始来源 | 选填 | 最初看到线索的链接，如小红书、知乎、公众号、36氪链接；没有就留空 |
+| 标题 | ✅ 必填 | 一句话说清这条内容，信息量足、不标题党，建议 ≤50 字 |
+| 简介 | ✅ 必填 | 建议 100 字左右（最多 160 字），写清「是什么 + 给什么福利 + 谁可参加/何时截止」。列表卡片只展示第一段 |
+| 福利 / 亮点 | 选填 | 用官方数字量化，如 `100万 Token`、`$5 额度`、`冠军 ¥10万`、`包机票+酒店` |
+| 截止日期 | 选填 | `YYYY-MM-DD`；长期有效或官方没写日期就留空，禁止猜测 |
+| 封面图 | 选填 | 点击或拖拽上传。支持 PNG / JPG / WEBP / GIF，单张 ≤1MB。可上传多张候选，但只能选一张作为最终封面；影响列表卡片和社交分享预览 |
 
-## 常见错误
+### 赛事（`events`）额外字段
 
-| 响应 | 原因 → 处理 |
-|---|---|
-| 401 未登录 / 邮箱或密码错误 | token 失效或凭据错误 → 回第 3 步重新登录 |
-| 403 无权限 | 账号非管理员（`is_admin` 不为 1）→ 换管理员账号 |
-| 400 平台和标题必填 | `platform` 或 `title` 遗漏 |
-| 400 请选择正确的分类 | `main_cat`/`sub_cat` 拼错或不在当前映射内 → 对照分类映射表 |
-| 400 短期活动必须写明模型名称和赠送 Token 数量 | 仅网站投稿接口 `/api/activities/submit` 会报：`api/short` 缺 `extra_data.model` 或 `token_amount` |
-| 400 短期活动必须填写并发数与每分钟请求限制（RPM） | 仅网站投稿接口 `/api/activities/submit` 会报：`api/short` 缺 `extra_data.concurrency` 或 `rpm` |
-| 400 必须填写信息来源链接（官方来源，http/https） | 网站投稿时 `source_url` 为空或不是 http(s) |
-| 400 「大额算力补贴」需在描述/额度中写明算力补贴金额… | 写了该标签但正文没写 ≥$20/¥144 的算力金额，或表述无法识别 |
-| 发布后标签消失/缺少 | 用了白名单外的词，或超过 8 个被截断 → 只从白名单选 1~4 个 |
+| 表单字段 | 必填 | 怎么填 |
+|---|---|---|
+| 官方参与条件 | 选填 | 按官方原文填，如仅限在校学生、仅限初创企业、需中国大陆手机号；官方没写就留空 |
+| 官方明确列出的适用地区 | 选填 | 仅在官方明确说明时填，如 `GLOBAL`、`CN`、`US`、`CN, US`；未说明留空。不要自己推断 |
+| 领取或报名步骤 | 选填 | 每行一步，写清报名/领取操作顺序（最多 10 行） |
+| 怎么用 | 选填 | 报名后如何参赛、在哪里提交作品、注意事项等 |
+| 报名开始 / 报名截止 | 选填 | 官方时间，填到日期+时间；没写就留空 |
+| 比赛开始 / 比赛结束 | 选填 | 同上 |
+| 自定义时间段 | 选填 | 可添加多个阶段：阶段名 + 开始时间 + 结束时间（如初赛、线下赛、半决赛、决赛） |
+| 官方标签 | 建议选 | 从页面给出的官方标签中点选，可检索，建议 3~5 个；白名单见下文 |
+| 自定义标签 | 选填 | 不参与检索，最多 5 个，逗号分隔，如 `具身智能,自动驾驶` |
+| 主要主办方 | 选填 | 如 `阿里云`、`MIT` |
+| 奖金规模 | 选填 | 如 `¥100 万`、`$100,000`；官方未公布留空 |
+| 奖金细则 | 选填 | 各名次奖金分配、赛道奖、实物奖、就业机会等 |
+| 正文（Markdown） | 选填 | 写赛程介绍、报名方式、奖金设置、参赛要点等；支持 Markdown，可插入图片（见「海报与图片」） |
 
-## auth.local.md 格式
+### 产品推荐（`products`）额外字段
 
-```markdown
-email: someone@example.com
-password: xxxxxx
+| 表单字段 | 必填 | 怎么填 |
+|---|---|---|
+| 正文（Markdown） | 选填 | 写产品介绍、使用体验、亮点、对比、官网链接等，支持 Markdown 与插图 |
+| 官方标签 | 建议选 | 从产品标签白名单中点选，见下文 |
+
+### 科技资讯（`news`）额外字段
+
+当前网页表单只提供基础信息 + 封面图，没有正文编辑器和标签区；标题、简介、福利/亮点、截止日期要写全关键信息。
+
+### API 福利（`api`）额外字段
+
+网页表单会对 `api` 显示「参与与使用」四项（官方参与条件 / 适用地区 / 领取或报名步骤 / 怎么用）和「补充说明」Markdown 输入框，以及官方标签。
+
+> **当前线上限制（重要）**：`/submit` 网页表单目前没有渲染 API 福利所需的专属输入框（赠送 Token 数、模型、并发数、RPM、活动持续时间、福利说明、是否 LLM API）。普通用户选 `api` 分类时，点击提交会卡在「短期活动必须填写 Token 数、模型、并发数、RPM」或「请填写福利说明」。**在站点修复前，不要让 AI 假装已经提交 API 福利，也不要编造这些字段；遇到 API 福利线索，先告诉用户当前网页暂不支持提交，或交管理员处理。**
+>
+> 若后续表单补齐，规范如下：
+> - `api / short` 限时福利：活动持续时间 `duration_note`、是否大模型 LLM API `is_llm_api`、赠送 Token 数 `token_amount` *、模型 `model` *、并发数 `concurrency` *、每分钟请求限制 `rpm` *
+> - `api / long` 长期福利：是否大模型 LLM API `is_llm_api`、福利说明 `benefit_note` *（不是直接送 Token 时注明福利形式，如每月 100 万免费 Token / $5 月度额度）
+
+---
+
+## 没有的信息怎么交（必须遵守）
+
+1. **禁止编造**：任何数字、日期、链接、参与条件都必须来自官方原文或用户提供。AI 不知道就留空或问用户，不要猜。
+2. **必填缺失（平台 / 名称、官方来源链接、标题、简介）**：先向用户追问或帮用户找官方页面；四项没齐之前**不要点提交**（表单会报错）。如果只有小红书/截图线索，把线索链接放「信息初始来源」，并尽量找到官方页面填「官方来源链接」；找不到官方来源链接就暂不提交。
+3. **选填缺失**：字段直接留空，不要填「无」「未知」「待定」，也不要把猜测写进去。确有必要说明时，在简介或正文里写「官方未公布」「官方未说明」。
+4. **只给日期没给时间**：按官方日期填；表单要求的时间部分可用 `00:00` 占位，并在正文标注「官方未公布具体时间」，不要自己编时区。
+5. **官方信息有歧义/冲突**：以最新官方页面为准，在正文说明差异，不要擅自取一个数字当定论。
+6. **没写完可以先停**：投稿页会把未提交内容自动存为草稿，下次打开可点「恢复草稿」继续。没有把握的内容可以留给用户确认后再交。
+
+---
+
+## 海报与图片怎么交
+
+- **封面图**：唯一专门的图片字段，选填。点击或拖拽上传，支持 PNG / JPG / WEBP / GIF，单张必须 ≤1MB（超 1MB 会在上传前直接提示压缩）。可上传多张候选，最终**只能选 1 张作为封面**；不传封面也能提交。
+- **正文插图**：`events` / `products` / `api` 的正文编辑器支持 Markdown 图片，也可以直接把图片粘贴或拖拽进编辑器，页面会自动上传并插入 `![说明](/media/...)`。适合放赛事海报、奖品图、截图等；同样受单张 ≤1MB 限制（正文插图会自动压缩）。
+- **没有单独的“海报合集 / 素材包”字段**：有多张海报时，挑最适合做卡片封面的 1 张设为封面，其余海报/长图作为正文图片插入；`news` 分类没有正文编辑器，只能传 1 张封面，放不下多张海报。
+- **视频不能直接上传**：正文可粘贴 YouTube / B 站 / 微博 / 小红书视频链接，或写成普通链接。
+- **没有海报图**：封面图和正文插图都可以不传，不影响投稿；不要拿无关占位图凑数。
+
+---
+
+## 标签白名单（官方标签）
+
+页面会按分类显示可选标签，AI 推荐时从对应分类里选 3~5 个最贴切的：
+
+**赛事 `events`**：
+`有奖金`、`免费参赛`、`学生可参赛`、`团队参赛`、`线上举办`、`线下举办`、`国际赛事`、`国内赛事`、`提供算力`、`新手友好`、`就业机会`、`包机票`、`包酒店`、`大额算力补贴`、`大厂赞助`、`报名送额度`、`送 Token`、`免费额度`
+
+**产品 `products`**：
+`免费`、`开源`、`图像生成`、`视频生成`、`语音合成`、`多模态`、`Agent`、`RAG`、`微调`、`代码助手`、`浏览器插件`、`桌面应用`、`移动端`、`国产`、`云服务`、`建站托管`、`数据库`、`开发者工具`
+
+**API `api`**：
+`送 Token`、`免费额度`、`无需绑卡`、`新用户专享`、`学生认证`、`企业专享`、`开源模型`、`国产模型`、`国际模型`
+
+> 注意：`大额算力补贴` 仅限官方算力额度 **≥ $20（约 ¥144）**，并且必须在简介/福利亮点/正文中写明具体算力金额，否则会被拒绝或审核不通过。
+
+---
+
+## 给 AI 的整理格式（提交前确认卡）
+
+AI 把素材整理成下面字段，先给用户确认，再填入 `/submit` 表单：
+
 ```
-首次使用可复制同目录 `auth.example.md` 为 `auth.local.md` 后填写。`email` 必须是管理员账号的登录邮箱。
+主分类 / 子类：
+平台 / 名称：
+官方来源链接：
+信息初始来源：
+标题：
+简介：
+福利 / 亮点：
+截止日期：
+官方参与条件：
+适用地区：
+领取或报名步骤：
+怎么用：
+（赛事）报名开始 / 截止、比赛开始 / 结束、自定义时间段、主办方、奖金规模、奖金细则：
+（API）活动时长、赠送 Token 数、模型、并发数、RPM、福利说明、是否 LLM API：
+官方标签：
+自定义标签：
+正文（Markdown）：
+封面图：有 / 无（文件或截图路径）
+其他海报图片：有 / 无
+缺失信息（需要用户补充）：
+```
+
+## 常见报错处理
+
+| 页面提示 | 原因 → 怎么处理 |
+|---|---|
+| 平台、标题、简介必填 | 基础必填项没填全 → 回对应字段补齐 |
+| 必须填写官方来源链接（http/https） | 「官方来源链接」为空或不是 http/https → 换成官方页面链接 |
+| 短期活动必须填写 Token 数、模型、并发数、RPM | 当前网页 `/submit` 的 API 分类缺这些输入框（站点待修） → 不要硬提交，告知用户/转管理员处理 |
+| 请填写福利说明 | 同上，API 长期福利缺输入框 → 不要硬提交，转管理员处理 |
+| 图片需压缩到 1MB 以内 | 封面图超过 1MB → 压缩或换小图后再传 |
+| 请选择正确的分类 | 分类/子类没选 → 回上一步重新选 |
+
+## 提交后到哪看
+
+- 个人中心：`https://rhinoloot.pages.dev/account` → 「我的投稿」
+- 审核结果通过站内通知告知；录用投稿者 +50 积分。

@@ -6,7 +6,7 @@
 
 **免费大额 Token · 高奖金赛事 · 黑客松福利，一站收录**
 
-[🌐 打开官网](https://rhinoloot.pages.dev/) · [📝 在线投稿](https://rhinoloot.pages.dev/submit) · [📦 rhinoloot-publish 技能](./SKILL.md) · [🔑 凭据模板](./auth.example.md)
+[🌐 打开官网](https://rhinoloot.pages.dev/) · [📝 在线投稿](https://rhinoloot.pages.dev/submit) · [📦 rhinoloot-publish 投稿指南](./SKILL.md)
 
 </div>
 
@@ -18,11 +18,11 @@
 
 ## rhinoloot-publish
 
-一键发布到洞犀：把小红书/知乎/公众号/任意链接或文字，提炼成结构化内容，通过管理员接口自动发布到官网。
+给用户 AI 看的洞犀网站投稿指南：说明 `/submit` 投稿入口、分类选择、每个字段怎么填、缺失信息怎么处理、封面图和海报怎么交。
 
 ### 使用方式
 
-直接说你想发什么：
+直接说你想投什么：
 
 ```
 我要投稿 https://www.xiaohongshu.com/explore/xxx
@@ -36,18 +36,15 @@
 发到洞犀：[粘贴内容]
 ```
 
-AI 会自动：提取信息 → 询问缺失字段（如官方来源链接）→ 展示确认卡 → 等你确认 → 发布。
-
-发布后返回链接：`https://rhinoloot.pages.dev/content/<id>`
+AI 会自动：提取信息 → 按投稿格式整理 → 追问缺失字段（如官方来源链接）→ 给用户确认 → 引导/在登录后的 `/submit` 表单填写提交。
 
 ### 现在的投稿格式与字段填法
 
-完整字段表、分类映射、标签白名单、`extra_data` 规则与请求示例见 [SKILL.md](./SKILL.md)；管理员账号凭据格式见 [auth.example.md](./auth.example.md)。
+完整字段表、分类映射、标签白名单、缺失信息处理规则、封面/海报图片要求见 [SKILL.md](./SKILL.md)。
 
 ### 文件结构
 
 ```
-SKILL.md          # Skill 定义与投稿字段规范（给 AI 看的指令）
-auth.example.md   # 管理员凭据模板
+SKILL.md          # 洞犀网站投稿格式指南（给 AI 看的指令）
 README.md         # 本文件
 ```
