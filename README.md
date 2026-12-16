@@ -6,7 +6,7 @@
 
 **免费大额 Token · 高奖金赛事 · 黑客松福利，一站收录**
 
-[🌐 打开官网](https://rhinoloot.pages.dev/) · [📝 在线投稿](https://rhinoloot.pages.dev/submit) · [📦 rhino-publish 技能](./SKILL.md) · [🔑 凭据模板](./auth.example.md)
+[🌐 打开官网](https://rhinoloot.pages.dev/) · [📝 在线投稿](https://rhinoloot.pages.dev/submit) · [📦 rhinoloot-publish 技能](./SKILL.md) · [🔑 凭据模板](./auth.example.md)
 
 </div>
 

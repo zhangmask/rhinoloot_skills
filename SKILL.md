@@ -1,9 +1,9 @@
 ---
-name: "rhino-publish"
+name: "rhinoloot-publish"
 description: "Distill raw material (text/URL/file) into a structured post and auto-publish it to 洞犀 Rhinoloot (https://rhinoloot.pages.dev) via admin API. Invoke when user asks to 发布/发帖/发到洞犀/发条资讯/发个活动/投稿/提炼发布, or wants content published to rhinoloot.pages.dev."
 ---
 
-# 洞犀一键发布（rhino-publish）
+# 洞犀一键发布（rhinoloot-publish）
 
 官网：[https://rhinoloot.pages.dev/](https://rhinoloot.pages.dev/)
 把任意素材（一段文字 / 文章链接 / 本地文件）提炼成结构化内容，通过管理员 API 自动发布到洞犀，并验证发布结果。
