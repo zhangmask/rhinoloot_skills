@@ -5,6 +5,8 @@ description: "洞犀 Rhinoloot 网站投稿指南：让用户 AI 知道给 https
 
 # 洞犀 Rhinoloot 投稿指南（rhinoloot-publish）
 
+> 通用技能：本文件是普通的 Markdown 指令，交给任意 AI 助手即可使用，不依赖任何特定客户端或插件。
+
 官网：[https://rhinoloot.pages.dev/](https://rhinoloot.pages.dev/)
 投稿入口：[https://rhinoloot.pages.dev/submit](https://rhinoloot.pages.dev/submit)
 
