@@ -22,7 +22,7 @@
 
 ## 怎么用（任意 AI 通用）
 
-**不依赖任何特定客户端，不需要装插件，也不用重启什么软件。** `SKILL.md` 就是一份普通的 Markdown 指令文件，交给任意 AI 助手即可（ChatGPT、Claude、Gemini、豆包、Kimi、DeepSeek、Cursor、Claude Code、TRAE……都行）：
+**不依赖任何特定客户端，不需要装插件，也不用重启什么软件。** `SKILL.md` 就是一份普通的 Markdown 指令文件，交给任意 AI 助手即可（ChatGPT、Claude、Gemini、豆包、Kimi、DeepSeek、Cursor、Claude Code 等，都行）：
 
 1. 把本仓库链接或 [SKILL.md](./SKILL.md) 全文发给你的 AI；
 2. 直接说你想投什么：
