@@ -10,6 +10,8 @@ description: "洞犀 Rhinoloot 网站投稿指南：让用户 AI 知道给 https
 官网：[https://rhinoloot.pages.dev/](https://rhinoloot.pages.dev/)
 投稿入口：[https://rhinoloot.pages.dev/submit](https://rhinoloot.pages.dev/submit)
 
+主动发现国际科技活动、社区 Meetup、工作坊和黑客松时，先遵循 [长期活动线索采集策略](./COLLECTION.md)，再按本指南整理投稿。
+
 ## 投稿方式
 
 - 普通用户投稿只有一个入口：**登录后打开 `/submit` 填写表单并提交**（未登录会跳转 `/login?next=/submit`；没账号先注册，注册送 100 积分）。
@@ -24,6 +26,8 @@ description: "洞犀 Rhinoloot 网站投稿指南：让用户 AI 知道给 https
 | `api` API 福利 | `long` 长期福利 / `short` 限时福利 | 免费 API、送 Token、限时额度、代金券 |
 | `products` 产品推荐 | `featured` 精品推荐 / `hot` 热门工具 | 工具、App、开源项目、云服务 |
 | `news` 科技资讯 | `release` 产品与模型发布 / `industry` 行业动态 | 模型发布、产品更新、融资/行业新闻 |
+
+非竞赛的技术峰会、开发者社区 Meetup、工作坊使用 `news/industry`；有真实赛程和评审的比赛仍归对应 `events` 子类。赛事缺少官方必填日期时保留待核候选，不能凑日期或为绕过字段要求改成新闻。
 
 当前没有 `cases` 分类；教程、经验、案例不要投。拿不准时先问用户。
 

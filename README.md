@@ -20,6 +20,10 @@
 
 给用户 AI 看的洞犀网站投稿指南：说明 `/submit` 投稿入口、分类选择、每个字段怎么填、缺失信息怎么处理、封面图和海报怎么交。
 
+## rhinoloot-collect
+
+长期活动线索采集策略：从国际大厂、开发者社区和 Luma 发现科技活动，逐场核验来源、资格、费用、时效与重复项，再交给 [投稿指南](./SKILL.md)。详见 [COLLECTION.md](./COLLECTION.md)。
+
 ## 怎么用（任意 AI 通用）
 
 **不依赖任何特定客户端，不需要装插件，也不用重启什么软件。** `SKILL.md` 就是一份普通的 Markdown 指令文件，交给任意 AI 助手即可（ChatGPT、Claude、Gemini、豆包、Kimi、DeepSeek、Cursor、Claude Code 等，都行）：
@@ -51,5 +55,6 @@ AI 会自动：提取信息 → 按投稿格式整理 → 追问缺失字段（�
 
 ```
 SKILL.md          # 洞犀网站投稿格式指南（给 AI 看的指令，任意 AI 通用）
+COLLECTION.md     # 国际科技活动长期收集与核验策略
 README.md         # 本文件
 ```
